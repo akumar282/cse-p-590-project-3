@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: "example-service"
+    static_configs:
+      - targets: ["example-service:8080"]

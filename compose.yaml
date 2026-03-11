@@ -30,17 +30,14 @@ services:
 
   # an example service to show integration with metrics and logging
   example-service:
-    image: python:3.11-slim
+    build: ./example-service
     container_name: example-service
-    command: >
-      sh -c "while true; do
-             echo 'example-service processed order' >> /logs/order.log;
-             sleep 5;
-             done"
+    ports:
+      - "8080:8080"
     volumes:
       - service_logs:/logs
 
-  order-service-fluentbit:
+  fluentbit:
     image: fluent/fluent-bit:2.2
     container_name: order-service-logs
     depends_on:
@@ -50,6 +47,14 @@ services:
       - ./fluentbit/fluentbit.conf:/fluent-bit/etc/fluentbit.conf
     command: >
       /fluent-bit/bin/fluentbit -c /fluent-bit/etc/fluentbit.conf
+
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
 
 volumes:
   postgres_data:

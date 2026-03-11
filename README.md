@@ -30,3 +30,16 @@ In the `compose.yaml` where you specify your service make sure to:
 _See `compose.yaml` --> `example-service` for an example of onboarding_
 
 This will ensure that logs your service outputs to a `/logs/.log` file get picked up and aggregated by fluentbit. 
+
+### Metrics
+To do metrics aggregation we will use prometheus. The way pormetheus works is for services that register with it it will scrape the `/metrics` port that has been registered. From there metrics can be queried and analyzed on the prometheus host (in our case `localhost:9090`).
+
+_Note: when looking for metric names to check in prometheus you can go to your service's host:port (`localhost:8080` for the example service) and check what metrics are exposeed on the metrics endpoint `/metrics`. From there you can query prometheus for them.
+
+#### How to onboard a service to metrics
+When creating your service do the following to onboard to metrics:
+1. Add an entry in `./prometheus/prometheus.yml` specifying your service:port name as a target (see the `example-service` for example)
+2. In the `compose.yaml` file make sure you expose the port on which you'll expose metrics (in case of the example app port 8080)
+3. Expose metrics on a `/metrics` endpoint at the port you registered in the `prometheus.yml` (to do this you can follow the example service or google it)
+
+_Note: normally we would push these metrics to some kind of visualization tool like Grafana but for the purpose of this project we'll stick with basic queries via prometheus_
