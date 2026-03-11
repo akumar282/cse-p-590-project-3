@@ -16,3 +16,17 @@ When done you can stop the containers manually in docker desktop or via `docker 
 To <span style="color:orange">**STOP**</span> a container you can do so through the docker desktop UI or via compose with `docker compose stop <container name>`.
 
 To bring up or down a *specific* part of the app stack you can specify it in the compose command. For example `docker compose up redis` or `docker compose down my-app`.
+
+### Logging
+To do logging aggregation we use a fluentbit sidecar, this tails service logs and can be used to centralize the collected logs for analysis. 
+
+_Note: at the moment this aggregates to standard out but in a prod env would send it to a service to handle ingestion to a time series DB_
+
+#### How to onboard a service to logging
+In the `compose.yaml` where you specify your service make sure to:
+1. Add your service name to the `depends_on` node for the fluentbit container
+2. Add a `service_logs:/logs` entry in your service's `volumes` node
+
+_See `compose.yaml` --> `example-service` for an example of onboarding_
+
+This will ensure that logs your service outputs to a `/logs/.log` file get picked up and aggregated by fluentbit. 
