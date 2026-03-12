@@ -7,6 +7,11 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: inventory
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d inventory"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     ports:
       - "5432:5432"
     volumes:
@@ -21,6 +26,11 @@ services:
   rabbitmq:
     image: rabbitmq:3-management
     container_name: inventory-rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -37,11 +47,56 @@ services:
     volumes:
       - service_logs:/logs
 
+  order-service:
+    build: ./order-service
+    container_name: order-service
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      order-queue-service:
+        condition: service_started
+    environment:
+      PORT: 8081
+      LOG_PATH: /logs/order-service.log
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      RABBITMQ_EXCHANGE: orders.direct
+      ORDER_QUEUE_ROUTING_KEY: order.message
+    restart: on-failure
+    ports:
+      - "8081:8081"
+    volumes:
+      - service_logs:/logs
+
+  order-queue-service:
+    build: ./order-queue-service
+    container_name: order-queue-service
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      PORT: 8082
+      LOG_PATH: /logs/order-queue-service.log
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      RABBITMQ_EXCHANGE: orders.direct
+      ORDER_QUEUE_NAME: order.queue
+      ORDER_QUEUE_ROUTING_KEY: order.message
+      ORDER_DLQ_NAME: order.dlq
+      ORDER_DLQ_ROUTING_KEY: order.failed
+      ORDER_RESULT_QUEUE_NAME: order-result-notification.queue
+      ORDER_RESULT_ROUTING_KEY: order.result
+    restart: on-failure
+    ports:
+      - "8082:8082"
+    volumes:
+      - service_logs:/logs
+
   fluentbit:
     image: fluent/fluent-bit:2.2
     container_name: order-service-logs
     depends_on:
-      - example-service 
+      - example-service
+      - order-service
+      - order-queue-service
     volumes:
       - service_logs:/logs
       - ./fluentbit/fluentbit.conf:/fluent-bit/etc/fluentbit.conf
