@@ -21,6 +21,17 @@ services:
       - ./db/metadata:/docker-entrypoint-initdb.d/metadata
       - ./db/sample-data:/docker-entrypoint-initdb.d/sample-data
 
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter
+    container_name: postgres-exporter
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATA_SOURCE_NAME: "postgresql://postgres:postgres@inventory-postgres:5432/inventory?sslmode=disable"
+    ports:
+      - "9187:9187"
+
   redis:
     image: redis:7
     container_name: inventory-redis
