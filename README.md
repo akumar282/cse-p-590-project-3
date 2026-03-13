@@ -43,3 +43,26 @@ When creating your service do the following to onboard to metrics:
 3. Expose metrics on a `/metrics` endpoint at the port you registered in the `prometheus.yml` (to do this you can follow the example service or google it)
 
 _Note: normally we would push these metrics to some kind of visualization tool like Grafana but for the purpose of this project we'll stick with basic queries via prometheus_
+
+## Order Services
+The order system has an order-service that handles incoming order requests and publishes events, and an order-queue-service that manages the queues used for order processing and notifications.
+
+1. `order-service`
+   - Accepts client order requests.
+   - Publishes `<Order Message>` events to RabbitMQ.
+   - Exposes:
+     - `GET /healthz`
+     - `GET /metrics`
+     - `POST /orders`
+2. `order-queue-service`
+   - Declares and monitors the queue topology used by the order flow.
+   - Manages:
+     - `order.queue`
+     - `order.dlq`
+     - `order-result-notification.queue`
+   - Exposes:
+     - `GET /healthz`
+     - `GET /metrics`
+     - `GET /queues`
+
+
