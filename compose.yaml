@@ -1,7 +1,9 @@
 services:
 
   postgres:
-    image: postgres:16
+    build:
+      context: .
+      dockerfile: postgres/Dockerfile
     container_name: inventory-postgres
     environment:
       POSTGRES_USER: postgres
@@ -16,6 +18,8 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./db/metadata:/docker-entrypoint-initdb.d/metadata
+      - ./db/sample-data:/docker-entrypoint-initdb.d/sample-data
 
   redis:
     image: redis:7
