@@ -31,7 +31,7 @@ BEGIN
     END IF;
 
     UPDATE stock
-    SET quantity = quantity - u.quantity
+    SET quantity = stock.quantity - u.quantity
     FROM unnest(p_items) AS u(sku, quantity)
     WHERE stock.sku = u.sku;
 
