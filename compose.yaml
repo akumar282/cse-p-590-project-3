@@ -3,7 +3,7 @@ services:
   postgres:
     build:
       context: .
-      dockerfile: postgres/Dockerfile
+      dockerfile: db/Docker/Dockerfile
     container_name: inventory-postgres
     environment:
       POSTGRES_USER: postgres
