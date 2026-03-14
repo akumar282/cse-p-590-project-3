@@ -11,13 +11,10 @@ psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f $BASE/metadata/tables/users.sql
 psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f $BASE/metadata/tables/stock.sql
 psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f $BASE/metadata/tables/orders.sql
 psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f $BASE/metadata/tables/order_items.sql
-psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f $BASE/metadata/tables/out_of_stock.sql
-
-echo "Creating triggers..."
-psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f $BASE/metadata/triggers/track_stock_levels.sql
 
 echo "Creating user defined table types..."
 psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f $BASE/metadata/udtt/order_item_input.sql
+psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f $BASE/metadata/udtt/place_order_result.sql
 
 echo "Creating stored procedures..."
 psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f $BASE/metadata/sprocs/try_place_order.sql

@@ -1,12 +1,12 @@
 BEGIN;
 
-SELECT plan(16);
+SELECT plan(15);
 
 
 -- single item, sufficient stock
 SELECT ok(
-    try_place_order('test-001', 1, ARRAY[ROW('SKU-001', 2)::order_item_input]),
-    'returns TRUE when stock is sufficient (single item)'
+    (SELECT (try_place_order('test-001', 1, ARRAY[ROW('SKU-001', 2)::order_item_input])).success),
+    'returns success=TRUE when stock is sufficient (single item)'
 );
 SELECT ok(
     EXISTS(SELECT 1 FROM orders WHERE id = 'test-001'),
@@ -30,8 +30,8 @@ SELECT is(
 
 -- multiple items
 SELECT ok(
-    try_place_order('test-002', 2, ARRAY[ROW('SKU-002', 1)::order_item_input, ROW('SKU-003', 1)::order_item_input]),
-    'returns TRUE for multiple items with sufficient stock'
+    (SELECT (try_place_order('test-002', 2, ARRAY[ROW('SKU-002', 1)::order_item_input, ROW('SKU-003', 1)::order_item_input])).success),
+    'returns success=TRUE for multiple items with sufficient stock'
 );
 SELECT is(
     (SELECT count(*) FROM order_items WHERE order_id = 'test-002'),
@@ -40,35 +40,27 @@ SELECT is(
 );
 
 
--- exact stock match triggers out_of_stock entry
+-- exact stock match
 SELECT ok(
-    try_place_order('test-003', 1, ARRAY[ROW('SKU-004', 400)::order_item_input]),
-    'returns TRUE when requested quantity equals available stock'
+    (SELECT (try_place_order('test-003', 1, ARRAY[ROW('SKU-004', 400)::order_item_input])).success),
+    'returns success=TRUE when requested quantity equals available stock'
 );
 SELECT is(
     (SELECT quantity FROM stock WHERE sku = 'SKU-004'),
     0,
     'stock decremented to zero'
 );
-SELECT ok(
-    EXISTS(SELECT 1 FROM out_of_stock WHERE sku = 'SKU-004'),
-    'SKU added to out_of_stock when stock hits zero'
-);
 
 
--- restocking removes from out_of_stock
-UPDATE stock SET quantity = 100 WHERE sku = 'SKU-004';
-SELECT ok(
-    NOT EXISTS(SELECT 1 FROM out_of_stock WHERE sku = 'SKU-004'),
-    'SKU removed from out_of_stock when stock goes positive'
-);
-
-
--- Insufficient stock single item
+-- insufficient stock returns oos_skus
 SELECT is(
-    try_place_order('test-004', 1, ARRAY[ROW('SKU-001', 9999)::order_item_input]),
+    (SELECT (try_place_order('test-004', 1, ARRAY[ROW('SKU-001', 9999)::order_item_input])).success),
     FALSE,
-    'returns FALSE when stock is insufficient'
+    'returns success=FALSE when stock is insufficient'
+);
+SELECT ok(
+    (SELECT 'SKU-001' = ANY((try_place_order('test-004', 1, ARRAY[ROW('SKU-001', 9999)::order_item_input])).oos_skus)),
+    'oos_skus contains the out of stock SKU'
 );
 SELECT ok(
     NOT EXISTS(SELECT 1 FROM orders WHERE id = 'test-004'),
@@ -76,11 +68,11 @@ SELECT ok(
 );
 
 
--- Insufficient stock multiple items
+-- one of multiple items insufficient
 SELECT is(
-    try_place_order('test-005', 1, ARRAY[ROW('SKU-001', 1)::order_item_input, ROW('SKU-002', 9999)::order_item_input]),
+    (SELECT (try_place_order('test-005', 1, ARRAY[ROW('SKU-001', 1)::order_item_input, ROW('SKU-002', 9999)::order_item_input])).success),
     FALSE,
-    'returns FALSE when one of multiple items is insufficient'
+    'returns success=FALSE when one of multiple items is insufficient'
 );
 SELECT ok(
     NOT EXISTS(SELECT 1 FROM orders WHERE id = 'test-005'),
@@ -90,9 +82,9 @@ SELECT ok(
 
 -- SKU does not exist
 SELECT is(
-    try_place_order('test-006', 1, ARRAY[ROW('SKU-INVALID', 1)::order_item_input]),
+    (SELECT (try_place_order('test-006', 1, ARRAY[ROW('SKU-INVALID', 1)::order_item_input])).success),
     FALSE,
-    'returns FALSE for unknown SKU'
+    'returns success=FALSE for unknown SKU'
 );
 
 SELECT * FROM finish();

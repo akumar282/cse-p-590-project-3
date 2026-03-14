@@ -35,8 +35,11 @@ services:
   redis:
     image: redis:7
     container_name: inventory-redis
+    command: redis-server --save 60 10
     ports:
       - "6379:6379"
+    volumes:
+      - redis_data:/data
 
   rabbitmq:
     image: rabbitmq:3-management
@@ -128,4 +131,5 @@ services:
 
 volumes:
   postgres_data:
+  redis_data:
   service_logs:
