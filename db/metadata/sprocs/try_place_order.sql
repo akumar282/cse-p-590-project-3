@@ -1,15 +1,17 @@
 -- Checks stock for all items and if sufficient, places the order atomically.
--- Returns TRUE if order was placed, FALSE if any item was out of stock.
+-- Returns place_order_result:
+--   success=TRUE, oos_skus=NULL if order was placed
+--   success=FALSE, oos_skus={skus} listing which items were out of stock
 -- Rolls back all changes on any unexpected error.
 
 CREATE OR REPLACE FUNCTION try_place_order(
     p_order_id  TEXT,
     p_user_id   INT,
     p_items     order_item_input[]
-) RETURNS BOOLEAN AS $$
+) RETURNS place_order_result AS $$
 DECLARE
     v_total     NUMERIC(10,2);
-    v_available BOOLEAN;
+    v_result    place_order_result;
 BEGIN
     -- Lock stock rows in consistent SKU order to prevent deadlocks,
     -- check availability, and compute total in one pass
@@ -22,12 +24,14 @@ BEGIN
     )
     SELECT
         bool_and(stock_qty >= requested_qty),
-        sum(unit_price * requested_qty)
-    INTO v_available, v_total
+        sum(unit_price * requested_qty),
+        array_agg(sku) FILTER (WHERE stock_qty < requested_qty)
+    INTO v_result.success, v_total, v_result.oos_skus
     FROM locked;
 
-    IF v_available IS NOT TRUE THEN
-        RETURN FALSE;
+    IF v_result.success IS NOT TRUE THEN
+        v_result.success := FALSE;
+        RETURN v_result;
     END IF;
 
     UPDATE stock
@@ -43,11 +47,12 @@ BEGIN
     FROM unnest(p_items) AS u(sku, quantity)
     JOIN stock s ON s.sku = u.sku;
 
-    RETURN TRUE;
+    RETURN v_result;
 
 EXCEPTION
     WHEN OTHERS THEN
         RAISE WARNING 'try_place_order failed for order_id=%: %', p_order_id, SQLERRM;
-        RETURN FALSE;
+        v_result.success := FALSE;
+        RETURN v_result;
 END;
 $$ LANGUAGE plpgsql;
