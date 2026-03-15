@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inventory-config
+  namespace: inventory
+data:
+  config.yaml: |
+    services:
+      orderService:
+        port: "8081"
+        rabbitmqExchange: "orders.direct"
+        orderRoutingKey: "order.message"
+      orderQueueService:
+        port: "8082"
+        rabbitmqExchange: "orders.direct"
+        orderQueueName: "order.queue"
+        deadLetterQueueName: "order.dlq"
+        resultQueueName: "order-result-notification.queue"
