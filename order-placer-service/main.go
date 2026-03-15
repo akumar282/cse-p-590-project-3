@@ -32,17 +32,26 @@ const (
 )
 
 type config struct {
-	port            string
-	logPath         string
-	rabbitURL       string
-	exchange        string
-	orderQueue      string
-	dlqRoutingKey   string
-	consumerCount   int
-	prefetchCount   int
-	postgresURL     string
-	redisAddr       string
-	shutdownTimeout time.Duration
+	port             string
+	logPath          string
+	rabbitURL        string
+	exchange         string
+	orderQueue       string
+	dlqRoutingKey    string
+	resultQueue      string
+	resultRoutingKey string
+	consumerCount    int
+	prefetchCount    int
+	postgresURL      string
+	redisAddr        string
+	shutdownTimeout  time.Duration
+}
+
+type orderResultMessage struct {
+	ID         string      `json:"id"`
+	CustomerID string      `json:"customer_id"`
+	Status     string      `json:"status"`
+	Items      []orderItem `json:"items"`
 }
 
 type orderItem struct {
@@ -65,11 +74,12 @@ type metrics struct {
 }
 
 type app struct {
-	cfg     config
-	logger  *log.Logger
-	db      *pgxpool.Pool
-	redis   *redis.Client
-	metrics metrics
+	cfg       config
+	logger    *log.Logger
+	db        *pgxpool.Pool
+	redis     *redis.Client
+	metrics   metrics
+	publishCh *amqp.Channel
 }
 
 func main() {
@@ -98,6 +108,13 @@ func main() {
 	defer conn.Close()
 
 	a := newApp(cfg, logger, db, rdb)
+
+	publishCh, err := conn.Channel()
+	if err != nil {
+		logger.Fatalf("failed to open publish channel: %v", err)
+	}
+	defer publishCh.Close()
+	a.publishCh = publishCh
 
 	var wg sync.WaitGroup
 	for i := range cfg.consumerCount {
@@ -156,8 +173,10 @@ func loadConfig() config {
 		logPath:         envOrDefault("LOG_PATH", defaultLogPath),
 		rabbitURL:       envOrDefault("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
 		exchange:        envOrDefault("RABBITMQ_EXCHANGE", "orders.direct"),
-		orderQueue:      envOrDefault("ORDER_QUEUE_NAME", "order.queue"),
-		dlqRoutingKey:   envOrDefault("ORDER_DLQ_ROUTING_KEY", "order.failed"),
+		orderQueue:       envOrDefault("ORDER_QUEUE_NAME", "order.queue"),
+		dlqRoutingKey:    envOrDefault("ORDER_DLQ_ROUTING_KEY", "order.failed"),
+		resultQueue:      envOrDefault("ORDER_RESULT_QUEUE_NAME", "order-result-notification.queue"),
+		resultRoutingKey: envOrDefault("ORDER_RESULT_ROUTING_KEY", "order.result"),
 		consumerCount:   consumerCount,
 		prefetchCount:   prefetchCount,
 		postgresURL:     envOrDefault("POSTGRES_URL", "postgres://postgres:postgres@inventory-postgres:5432/inventory"),
@@ -264,12 +283,13 @@ func (a *app) processDelivery(ctx context.Context, d amqp.Delivery) {
 
 	if !success {
 		a.logger.Printf("order %s OOS for skus: %v, sending to DLQ", msg.ID, oosSKUs)
-		a.markZeroStock(ctx, oosSKUs)
+		a.markZeroStockIfDepleted(ctx, oosSKUs)
 		a.metrics.ordersFailed.WithLabelValues("oos").Inc()
 		_ = d.Nack(false, false)
 		return
 	}
 
+	a.publishOrderResult(ctx, msg)
 	a.invalidateStockCache(ctx, msg.Items)
 	a.metrics.ordersSucceeded.Inc()
 	a.logger.Printf("order placed successfully: id=%s customer=%d items=%d", msg.ID, customerID, len(msg.Items))
@@ -320,11 +340,45 @@ func (a *app) tryPlaceOrder(ctx context.Context, orderID string, customerID int,
 	return success, oosSKUs, nil
 }
 
-func (a *app) markZeroStock(ctx context.Context, skus []string) {
+func (a *app) markZeroStockIfDepleted(ctx context.Context, skus []string) {
 	for _, sku := range skus {
-		if err := a.redis.Set(ctx, "stock:"+sku, "0", 0).Err(); err != nil {
-			a.logger.Printf("failed to mark zero stock for %s: %v", sku, err)
+		var qty int
+		err := a.db.QueryRow(ctx, "SELECT quantity FROM stock WHERE sku = $1", sku).Scan(&qty)
+		if err != nil {
+			a.logger.Printf("failed to check stock quantity for %s: %v", sku, err)
+			continue
 		}
+		if qty == 0 {
+			if err := a.redis.Set(ctx, "stock:"+sku, "0", 0).Err(); err != nil {
+				a.logger.Printf("failed to mark zero stock for %s: %v", sku, err)
+			}
+		}
+	}
+}
+
+func (a *app) publishOrderResult(ctx context.Context, msg queuedOrderMessage) {
+	result := orderResultMessage{
+		ID:         msg.ID,
+		CustomerID: msg.CustomerID,
+		Status:     "SUCCESS",
+		Items:      msg.Items,
+	}
+	body, err := json.Marshal(result)
+	if err != nil {
+		a.logger.Printf("failed to marshal order result for %s: %v", msg.ID, err)
+		return
+	}
+	err = a.publishCh.PublishWithContext(ctx,
+		a.cfg.exchange, a.cfg.resultRoutingKey, false, false,
+		amqp.Publishing{
+			ContentType:  "application/json",
+			Body:         body,
+			DeliveryMode: amqp.Persistent,
+			MessageId:    msg.ID,
+		},
+	)
+	if err != nil {
+		a.logger.Printf("failed to publish order result for %s: %v", msg.ID, err)
 	}
 }
 
