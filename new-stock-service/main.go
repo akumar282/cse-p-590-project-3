@@ -23,9 +23,9 @@ const (
 	defaultPort    = "8083"
 	defaultLogPath = "/logs/new-stock-service.log"
 
-	// oosCacheKeyPrefix is the Redis key prefix used by the order-placer service
-	// to mark SKUs as out-of-stock. Format: "oos:<sku>"
-	oosCacheKeyPrefix = "oos:"
+	// stockCacheKeyPrefix is the Redis key prefix used by the order-placer service
+	// to cache stock levels. Format: "stock:<sku>", value "0" means out-of-stock.
+	stockCacheKeyPrefix = "stock:"
 )
 
 type config struct {
@@ -230,7 +230,7 @@ func (a *app) addStockHandler(w http.ResponseWriter, r *http.Request) {
 
 		// Invalidate the OOS cache entry for this SKU so future order attempts
 		// will re-check the database rather than treating it as out-of-stock.
-		key := oosCacheKeyPrefix + item.SKU
+		key := stockCacheKeyPrefix + item.SKU
 		deleted, err := a.redis.Del(ctx, key).Result()
 		if err != nil {
 			a.cacheInvalFails.Inc()
