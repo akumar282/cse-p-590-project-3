@@ -7,6 +7,7 @@ import (
 	apigateway "github.com/aws/aws-cdk-go/awscdk/v2/awsapigateway"
 	ec2 "github.com/aws/aws-cdk-go/awscdk/v2/awsec2"
 	eks "github.com/aws/aws-cdk-go/awscdk/v2/awseksv2"
+	awslambda "github.com/aws/aws-cdk-go/awscdk/v2/awslambda"
 	"github.com/aws/constructs-go/constructs/v10"
 )
 
@@ -44,11 +45,22 @@ func NewInventoryStack(scope constructs.Construct, id string, props *InventorySt
 	dataSG.AddIngressRule(appSG, ec2.Port_Tcp(jsii.Number(6379)), jsii.String("App to Valkey"), jsii.Bool(false))
 	dataSG.AddIngressRule(appSG, ec2.Port_Tcp(jsii.Number(5671)), jsii.String("App to AmazonMQ TLS"), jsii.Bool(false))
 
+	kubectlLayerArn := awscdk.NewCfnParameter(stack, jsii.String("KubectlLayerArn"), &awscdk.CfnParameterProps{
+		Type:        jsii.String("String"),
+		Description: jsii.String("Lambda layer ARN containing kubectl+helm for Kubernetes 1.31."),
+	})
+	kubectlLayer := awslambda.LayerVersion_FromLayerVersionArn(
+		stack,
+		jsii.String("ImportedKubectlLayer"),
+		kubectlLayerArn.ValueAsString(),
+	)
+
 	cluster := eks.NewCluster(stack, jsii.String("InventoryEksCluster"), &eks.ClusterProps{
 		Vpc:                                     vpc,
 		DefaultCapacityType:                     eks.DefaultCapacityType_NODEGROUP,
 		DefaultCapacity:                         jsii.Number(2),
 		Version:                                 eks.KubernetesVersion_V1_31(),
+		KubectlProviderOptions:                  &eks.KubectlProviderOptions{KubectlLayer: kubectlLayer},
 		EndpointAccess:                          eks.EndpointAccess_PUBLIC_AND_PRIVATE(),
 		ClusterName:                             jsii.String("inventory-eks"),
 		BootstrapClusterCreatorAdminPermissions: jsii.Bool(true),
@@ -128,8 +140,150 @@ func NewInventoryStack(scope constructs.Construct, id string, props *InventorySt
 		},
 	})
 
-	// Workloads/manifests are applied from k8s/base via kubectl/kustomize.
-	// Keeping stack synth independent from kubectl provider layer compatibility.
+	cluster.AddManifest(jsii.String("InventoryNamespace"), &map[string]interface{}{
+		"apiVersion": "v1",
+		"kind":       "Namespace",
+		"metadata": map[string]interface{}{
+			"name": "inventory",
+		},
+	})
+
+	cluster.AddManifest(jsii.String("FluentBitSidecarConfig"), &map[string]interface{}{
+		"apiVersion": "v1",
+		"kind":       "ConfigMap",
+		"metadata": map[string]interface{}{
+			"name":      "fluent-bit-sidecar-config",
+			"namespace": "inventory",
+		},
+		"data": map[string]interface{}{
+			"fluent-bit.conf": `[SERVICE]
+			Flush        1
+			Daemon       Off
+			Log_Level    info
+		[INPUT]
+			Name              tail
+			Path              ${LOG_PATH}
+			Tag               app.logs
+			Refresh_Interval  5
+			Read_From_Head    true
+		[FILTER]
+			Name   record_modifier
+			Match  app.logs
+			Record service ${SERVICE_NAME}
+		[OUTPUT]
+			Name        loki
+			Match       app.logs
+			Host        loki.inventory.svc.cluster.local
+			Port        3100
+			Labels      service=${SERVICE_NAME},namespace=inventory
+			Line_Format json`,
+		},
+	})
+
+	cluster.AddManifest(jsii.String("InventoryExternalDepsSecret"), &map[string]interface{}{
+		"apiVersion": "v1",
+		"kind":       "Secret",
+		"metadata": map[string]interface{}{
+			"name":      "inventory-external-deps",
+			"namespace": "inventory",
+		},
+		"type": "Opaque",
+		"stringData": map[string]interface{}{
+			"amqp-url":    awscdk.Token_AsString(mqBroker.GetAtt(jsii.String("AmqpEndpoints.0"), awscdk.ResolutionTypeHint_STRING), nil),
+			"db-host":     awscdk.Token_AsString(rdsCluster.GetAtt(jsii.String("Endpoint.Address"), awscdk.ResolutionTypeHint_STRING), nil),
+			"db-port":     awscdk.Token_AsString(rdsCluster.GetAtt(jsii.String("Endpoint.Port"), awscdk.ResolutionTypeHint_STRING), nil),
+			"db-user":     dbUser.ValueAsString(),
+			"db-password": dbPassword.ValueAsString(),
+			"db-name":     "inventory",
+			"redis-host":  awscdk.Token_AsString(valkey.GetAtt(jsii.String("Endpoint.Address"), awscdk.ResolutionTypeHint_STRING), nil),
+			"redis-port":  awscdk.Token_AsString(valkey.GetAtt(jsii.String("Endpoint.Port"), awscdk.ResolutionTypeHint_STRING), nil),
+			"loki-url":    "http://loki.inventory.svc.cluster.local:3100/loki/api/v1/push",
+		},
+	})
+
+	orderDeployment := sidecarDeploymentManifest(
+		"order-service",
+		"your-registry/order-service:latest",
+		8081,
+		[]map[string]interface{}{
+			{"name": "PORT", "value": "8081"},
+			{"name": "LOG_PATH", "value": "/logs/order-service.log"},
+			{"name": "RABBITMQ_EXCHANGE", "value": "orders.direct"},
+			{"name": "ORDER_QUEUE_ROUTING_KEY", "value": "order.message"},
+			{"name": "RABBITMQ_URL", "valueFrom": map[string]interface{}{"secretKeyRef": map[string]interface{}{"name": "inventory-external-deps", "key": "amqp-url"}}},
+		},
+	)
+	orderService := sidecarServiceManifest("order-service", 8081)
+	cluster.AddManifest(jsii.String("OrderServiceWithSidecar"), &orderDeployment, &orderService)
+
+	queueDeployment := sidecarDeploymentManifest(
+		"order-queue-service",
+		"your-registry/order-queue-service:latest",
+		8082,
+		[]map[string]interface{}{
+			{"name": "PORT", "value": "8082"},
+			{"name": "LOG_PATH", "value": "/logs/order-queue-service.log"},
+			{"name": "RABBITMQ_EXCHANGE", "value": "orders.direct"},
+			{"name": "ORDER_QUEUE_NAME", "value": "order.queue"},
+			{"name": "ORDER_QUEUE_ROUTING_KEY", "value": "order.message"},
+			{"name": "ORDER_DLQ_NAME", "value": "order.dlq"},
+			{"name": "ORDER_DLQ_ROUTING_KEY", "value": "order.failed"},
+			{"name": "ORDER_RESULT_QUEUE_NAME", "value": "order-result-notification.queue"},
+			{"name": "ORDER_RESULT_ROUTING_KEY", "value": "order.result"},
+			{"name": "RABBITMQ_URL", "valueFrom": map[string]interface{}{"secretKeyRef": map[string]interface{}{"name": "inventory-external-deps", "key": "amqp-url"}}},
+			{"name": "DB_HOST", "valueFrom": map[string]interface{}{"secretKeyRef": map[string]interface{}{"name": "inventory-external-deps", "key": "db-host"}}},
+			{"name": "DB_PORT", "valueFrom": map[string]interface{}{"secretKeyRef": map[string]interface{}{"name": "inventory-external-deps", "key": "db-port"}}},
+			{"name": "REDIS_HOST", "valueFrom": map[string]interface{}{"secretKeyRef": map[string]interface{}{"name": "inventory-external-deps", "key": "redis-host"}}},
+			{"name": "REDIS_PORT", "valueFrom": map[string]interface{}{"secretKeyRef": map[string]interface{}{"name": "inventory-external-deps", "key": "redis-port"}}},
+		},
+	)
+	queueService := sidecarServiceManifest("order-queue-service", 8082)
+	cluster.AddManifest(jsii.String("OrderQueueServiceWithSidecar"), &queueDeployment, &queueService)
+
+	placerDeployment := sidecarDeploymentManifest(
+		"order-placer-service",
+		"your-registry/order-placer-service:latest",
+		8084,
+		[]map[string]interface{}{
+			{"name": "PORT", "value": "8084"},
+			{"name": "LOG_PATH", "value": "/logs/order-placer-service.log"},
+			{"name": "RABBITMQ_EXCHANGE", "value": "orders.direct"},
+			{"name": "ORDER_QUEUE_NAME", "value": "order.queue"},
+			{"name": "ORDER_DLQ_ROUTING_KEY", "value": "order.failed"},
+			{"name": "ORDER_RESULT_QUEUE_NAME", "value": "order-result-notification.queue"},
+			{"name": "ORDER_RESULT_ROUTING_KEY", "value": "order.result"},
+			{"name": "CONSUMER_COUNT", "value": "3"},
+			{"name": "PREFETCH_COUNT", "value": "1"},
+			{"name": "RABBITMQ_URL", "valueFrom": map[string]interface{}{"secretKeyRef": map[string]interface{}{"name": "inventory-external-deps", "key": "amqp-url"}}},
+			{"name": "DB_HOST", "valueFrom": map[string]interface{}{"secretKeyRef": map[string]interface{}{"name": "inventory-external-deps", "key": "db-host"}}},
+			{"name": "DB_PORT", "valueFrom": map[string]interface{}{"secretKeyRef": map[string]interface{}{"name": "inventory-external-deps", "key": "db-port"}}},
+			{"name": "DB_USER", "valueFrom": map[string]interface{}{"secretKeyRef": map[string]interface{}{"name": "inventory-external-deps", "key": "db-user"}}},
+			{"name": "DB_PASSWORD", "valueFrom": map[string]interface{}{"secretKeyRef": map[string]interface{}{"name": "inventory-external-deps", "key": "db-password"}}},
+			{"name": "DB_NAME", "valueFrom": map[string]interface{}{"secretKeyRef": map[string]interface{}{"name": "inventory-external-deps", "key": "db-name"}}},
+			{"name": "REDIS_HOST", "valueFrom": map[string]interface{}{"secretKeyRef": map[string]interface{}{"name": "inventory-external-deps", "key": "redis-host"}}},
+			{"name": "REDIS_PORT", "valueFrom": map[string]interface{}{"secretKeyRef": map[string]interface{}{"name": "inventory-external-deps", "key": "redis-port"}}},
+		},
+	)
+	placerService := sidecarServiceManifest("order-placer-service", 8084)
+	cluster.AddManifest(jsii.String("OrderPlacerServiceWithSidecar"), &placerDeployment, &placerService)
+
+	emailDeployment := sidecarDeploymentManifest(
+		"order-email-service",
+		"your-registry/order-email-service:latest",
+		8085,
+		[]map[string]interface{}{
+			{"name": "PORT", "value": "8085"},
+			{"name": "LOG_PATH", "value": "/logs/order-email-service.log"},
+			{"name": "RABBITMQ_EXCHANGE", "value": "orders.direct"},
+			{"name": "ORDER_DLQ_NAME", "value": "order.dlq"},
+			{"name": "ORDER_DLQ_ROUTING_KEY", "value": "order.failed"},
+			{"name": "CONSUMER_COUNT", "value": "1"},
+			{"name": "PREFETCH_COUNT", "value": "5"},
+			{"name": "RABBITMQ_URL", "valueFrom": map[string]interface{}{"secretKeyRef": map[string]interface{}{"name": "inventory-external-deps", "key": "amqp-url"}}},
+		},
+	)
+	emailService := sidecarServiceManifest("order-email-service", 8085)
+	cluster.AddManifest(jsii.String("OrderEmailServiceWithSidecar"), &emailDeployment, &emailService)
 
 	// Public API Gateway for order intake.
 	orderIntakeAPI := apigateway.NewRestApi(stack, jsii.String("OrderIntakeApi"), &apigateway.RestApiProps{
