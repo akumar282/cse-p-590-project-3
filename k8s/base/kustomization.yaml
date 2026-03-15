@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: inventory
+resources:
+  - namespace.yaml
+  - config/app-config.yaml
+  - config/fluent-bit-config.yaml
+  - apps/order-service.yaml
+  - apps/order-queue-service.yaml
+  - apps/order-placer-service.yaml
+  - apps/order-email-service.yaml
+  - monitoring/loki.yaml
+  - monitoring/prometheus.yaml
+  - monitoring/grafana.yaml

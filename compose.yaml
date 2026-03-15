@@ -1,16 +1,15 @@
 services:
-
   postgres:
     build:
       context: .
       dockerfile: db/docker/Dockerfile
     container_name: inventory-postgres
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: inventory
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-inventory}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d inventory"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-inventory}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -22,20 +21,25 @@ services:
       - ./db/sample-data:/docker-entrypoint-initdb.d/sample-data
 
   postgres-exporter:
-    image: prometheuscommunity/postgres-exporter
+    image: prometheuscommunity/postgres-exporter:v0.15.0
     container_name: postgres-exporter
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      DATA_SOURCE_NAME: "postgresql://postgres:postgres@inventory-postgres:5432/inventory?sslmode=disable"
+      DATA_SOURCE_NAME: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@inventory-postgres:5432/${POSTGRES_DB:-inventory}?sslmode=disable
     ports:
       - "9187:9187"
 
   redis:
     image: redis:7
     container_name: inventory-redis
-    command: redis-server --save 60 10
+    command: redis-server --save 60 10 --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     ports:
       - "6379:6379"
     volumes:
@@ -44,6 +48,9 @@ services:
   rabbitmq:
     image: rabbitmq:3-management
     container_name: inventory-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-guest}
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
@@ -52,18 +59,30 @@ services:
     ports:
       - "5672:5672"
       - "15672:15672"
-    environment:
-      RABBITMQ_DEFAULT_USER: guest
-      RABBITMQ_DEFAULT_PASS: guest
 
-  # an example service to show integration with metrics and logging
   example-service:
     build: ./example-service
     container_name: example-service
     ports:
       - "8080:8080"
     volumes:
-      - service_logs:/logs
+      - example_service_logs:/app/log
+
+  example-service-fluentbit:
+    image: fluent/fluent-bit:2.2
+    container_name: example-service-fluentbit
+    depends_on:
+      example-service:
+        condition: service_started
+      loki:
+        condition: service_started
+    environment:
+      SERVICE_NAME: example-service
+      LOG_PATH: /logs/*.log
+    volumes:
+      - example_service_logs:/logs
+      - ./fluentbit/fluentbit-sidecar.conf:/fluent-bit/etc/fluent-bit.conf:ro
+    command: /fluent-bit/bin/fluent-bit -c /fluent-bit/etc/fluent-bit.conf
 
   order-service:
     build: ./order-service
@@ -76,14 +95,30 @@ services:
     environment:
       PORT: 8081
       LOG_PATH: /logs/order-service.log
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
-      RABBITMQ_EXCHANGE: orders.direct
-      ORDER_QUEUE_ROUTING_KEY: order.message
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672/}
+      RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-orders.direct}
+      ORDER_QUEUE_ROUTING_KEY: ${ORDER_QUEUE_ROUTING_KEY:-order.message}
     restart: on-failure
     ports:
       - "8081:8081"
     volumes:
-      - service_logs:/logs
+      - order_service_logs:/logs
+
+  order-service-fluentbit:
+    image: fluent/fluent-bit:2.2
+    container_name: order-service-fluentbit
+    depends_on:
+      order-service:
+        condition: service_started
+      loki:
+        condition: service_started
+    environment:
+      SERVICE_NAME: order-service
+      LOG_PATH: /logs/*.log
+    volumes:
+      - order_service_logs:/logs
+      - ./fluentbit/fluentbit-sidecar.conf:/fluent-bit/etc/fluent-bit.conf:ro
+    command: /fluent-bit/bin/fluent-bit -c /fluent-bit/etc/fluent-bit.conf
 
   order-queue-service:
     build: ./order-queue-service
@@ -91,22 +126,42 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
     environment:
       PORT: 8082
       LOG_PATH: /logs/order-queue-service.log
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
-      RABBITMQ_EXCHANGE: orders.direct
-      ORDER_QUEUE_NAME: order.queue
-      ORDER_QUEUE_ROUTING_KEY: order.message
-      ORDER_DLQ_NAME: order.dlq
-      ORDER_DLQ_ROUTING_KEY: order.failed
-      ORDER_RESULT_QUEUE_NAME: order-result-notification.queue
-      ORDER_RESULT_ROUTING_KEY: order.result
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672/}
+      RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-orders.direct}
+      ORDER_QUEUE_NAME: ${ORDER_QUEUE_NAME:-order.queue}
+      ORDER_QUEUE_ROUTING_KEY: ${ORDER_QUEUE_ROUTING_KEY:-order.message}
+      ORDER_DLQ_NAME: ${ORDER_DLQ_NAME:-order.dlq}
+      ORDER_DLQ_ROUTING_KEY: ${ORDER_DLQ_ROUTING_KEY:-order.failed}
+      ORDER_RESULT_QUEUE_NAME: ${ORDER_RESULT_QUEUE_NAME:-order-result-notification.queue}
+      ORDER_RESULT_ROUTING_KEY: ${ORDER_RESULT_ROUTING_KEY:-order.result}
     restart: on-failure
     ports:
       - "8082:8082"
     volumes:
-      - service_logs:/logs
+      - order_queue_service_logs:/logs
+
+  order-queue-service-fluentbit:
+    image: fluent/fluent-bit:2.2
+    container_name: order-queue-service-fluentbit
+    depends_on:
+      order-queue-service:
+        condition: service_started
+      loki:
+        condition: service_started
+    environment:
+      SERVICE_NAME: order-queue-service
+      LOG_PATH: /logs/*.log
+    volumes:
+      - order_queue_service_logs:/logs
+      - ./fluentbit/fluentbit-sidecar.conf:/fluent-bit/etc/fluent-bit.conf:ro
+    command: /fluent-bit/bin/fluent-bit -c /fluent-bit/etc/fluent-bit.conf
 
   order-placer-service:
     build: ./order-placer-service
@@ -123,19 +178,76 @@ services:
     environment:
       PORT: 8084
       LOG_PATH: /logs/order-placer-service.log
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
-      RABBITMQ_EXCHANGE: orders.direct
-      ORDER_QUEUE_NAME: order.queue
-      ORDER_DLQ_ROUTING_KEY: order.failed
-      POSTGRES_URL: postgres://postgres:postgres@inventory-postgres:5432/inventory
-      REDIS_ADDR: inventory-redis:6379
-      CONSUMER_COUNT: "3"
-      PREFETCH_COUNT: "1"
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672/}
+      RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-orders.direct}
+      ORDER_QUEUE_NAME: ${ORDER_QUEUE_NAME:-order.queue}
+      ORDER_DLQ_ROUTING_KEY: ${ORDER_DLQ_ROUTING_KEY:-order.failed}
+      ORDER_RESULT_QUEUE_NAME: ${ORDER_RESULT_QUEUE_NAME:-order-result-notification.queue}
+      ORDER_RESULT_ROUTING_KEY: ${ORDER_RESULT_ROUTING_KEY:-order.result}
+      POSTGRES_URL: ${POSTGRES_URL:-postgres://postgres:postgres@inventory-postgres:5432/inventory}
+      REDIS_ADDR: ${REDIS_ADDR:-inventory-redis:6379}
+      CONSUMER_COUNT: ${CONSUMER_COUNT:-3}
+      PREFETCH_COUNT: ${PREFETCH_COUNT:-1}
     restart: on-failure
     ports:
       - "8084:8084"
     volumes:
-      - service_logs:/logs
+      - order_placer_service_logs:/logs
+
+  order-placer-service-fluentbit:
+    image: fluent/fluent-bit:2.2
+    container_name: order-placer-service-fluentbit
+    depends_on:
+      order-placer-service:
+        condition: service_started
+      loki:
+        condition: service_started
+    environment:
+      SERVICE_NAME: order-placer-service
+      LOG_PATH: /logs/*.log
+    volumes:
+      - order_placer_service_logs:/logs
+      - ./fluentbit/fluentbit-sidecar.conf:/fluent-bit/etc/fluent-bit.conf:ro
+    command: /fluent-bit/bin/fluent-bit -c /fluent-bit/etc/fluent-bit.conf
+
+  order-email-service:
+    build: ./order-email-service
+    container_name: order-email-service
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      order-queue-service:
+        condition: service_started
+    environment:
+      PORT: 8085
+      LOG_PATH: /logs/order-email-service.log
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672/}
+      RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE:-orders.direct}
+      ORDER_DLQ_NAME: ${ORDER_DLQ_NAME:-order.dlq}
+      ORDER_DLQ_ROUTING_KEY: ${ORDER_DLQ_ROUTING_KEY:-order.failed}
+      CONSUMER_COUNT: ${EMAIL_CONSUMER_COUNT:-1}
+      PREFETCH_COUNT: ${EMAIL_PREFETCH_COUNT:-5}
+    restart: on-failure
+    ports:
+      - "8085:8085"
+    volumes:
+      - order_email_service_logs:/logs
+
+  order-email-service-fluentbit:
+    image: fluent/fluent-bit:2.2
+    container_name: order-email-service-fluentbit
+    depends_on:
+      order-email-service:
+        condition: service_started
+      loki:
+        condition: service_started
+    environment:
+      SERVICE_NAME: order-email-service
+      LOG_PATH: /logs/*.log
+    volumes:
+      - order_email_service_logs:/logs
+      - ./fluentbit/fluentbit-sidecar.conf:/fluent-bit/etc/fluent-bit.conf:ro
+    command: /fluent-bit/bin/fluent-bit -c /fluent-bit/etc/fluent-bit.conf
 
 
   new-stock-service:
@@ -159,27 +271,81 @@ services:
 
   fluentbit:
     image: fluent/fluent-bit:2.2
-    container_name: order-service-logs
+    container_name: fluentbit
     depends_on:
-      - example-service
-      - order-service
-      - order-queue-service
-      - new-stock-service
+      example-service:
+        condition: service_started
+      order-service:
+        condition: service_started
+      order-queue-service:
+        condition: service_started
+      order-placer-service:
+        condition: service_started
+      new-stock-service:
+        condition: service_started
+      order-email-service:
+        condition: service_started
+      loki:
+        condition: service_started
+    environment:
+      SERVICE_NAME: legacy-fluentbit
+      LOG_PATH: /logs/example/*.log,/logs/order/*.log,/logs/queue/*.log,/logs/placer/*.log,/logs/email/*.log
     volumes:
-      - service_logs:/logs
-      - ./fluentbit/fluentbit.conf:/fluent-bit/etc/fluentbit.conf
-    command: >
-      /fluent-bit/bin/fluentbit -c /fluent-bit/etc/fluentbit.conf
+      - example_service_logs:/logs/example
+      - order_service_logs:/logs/order
+      - order_queue_service_logs:/logs/queue
+      - order_placer_service_logs:/logs/placer
+      - order_email_service_logs:/logs/email
+      - ./fluentbit/fluentbit-sidecar.conf:/fluent-bit/etc/fluent-bit.conf:ro
+    command: /fluent-bit/bin/fluent-bit -c /fluent-bit/etc/fluent-bit.conf
+
+  loki:
+    image: grafana/loki:2.9.8
+    container_name: loki
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/config.yaml
+    volumes:
+      - ./loki/config.yaml:/etc/loki/config.yaml:ro
+      - loki_data:/loki
 
   prometheus:
-    image: prom/prometheus
+    image: prom/prometheus:v2.54.1
     container_name: prometheus
     ports:
       - "9090:9090"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
     volumes:
-      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: grafana
+    depends_on:
+      - prometheus
+      - loki
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
 
 volumes:
   postgres_data:
   redis_data:
   service_logs:
+  example_service_logs:
+  order_service_logs:
+  order_queue_service_logs:
+  order_placer_service_logs:
+  order_email_service_logs:
+  loki_data:
+  prometheus_data:
+  grafana_data:

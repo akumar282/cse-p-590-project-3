@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-email-service
+  namespace: inventory
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: order-email-service
+  template:
+    metadata:
+      labels:
+        app: order-email-service
+    spec:
+      containers:
+        - name: order-email-service
+          image: your-registry/order-email-service:latest
+          ports:
+            - containerPort: 8085
+          env:
+            - name: PORT
+              value: "8085"
+            - name: LOG_PATH
+              value: /logs/order-email-service.log
+            - name: RABBITMQ_URL
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-external-deps
+                  key: amqp-url
+            - name: RABBITMQ_EXCHANGE
+              value: orders.direct
+            - name: ORDER_DLQ_NAME
+              value: order.dlq
+            - name: ORDER_DLQ_ROUTING_KEY
+              value: order.failed
+            - name: CONSUMER_COUNT
+              value: "1"
+            - name: PREFETCH_COUNT
+              value: "5"
+          volumeMounts:
+            - name: service-logs
+              mountPath: /logs
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8085
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8085
+            initialDelaySeconds: 15
+            periodSeconds: 20
+        - name: fluent-bit
+          image: fluent/fluent-bit:2.2
+          env:
+            - name: SERVICE_NAME
+              value: order-email-service
+          command: ["/fluent-bit/bin/fluent-bit", "-c", "/fluent-bit/etc/fluent-bit.conf"]
+          volumeMounts:
+            - name: service-logs
+              mountPath: /logs
+            - name: fluent-bit-config
+              mountPath: /fluent-bit/etc/
+      volumes:
+        - name: service-logs
+          emptyDir: {}
+        - name: fluent-bit-config
+          configMap:
+            name: fluent-bit-sidecar-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-email-service
+  namespace: inventory
+spec:
+  selector:
+    app: order-email-service
+  ports:
+    - name: http
+      port: 8085
+      targetPort: 8085

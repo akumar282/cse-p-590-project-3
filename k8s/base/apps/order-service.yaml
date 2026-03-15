@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-service
+  namespace: inventory
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: order-service
+  template:
+    metadata:
+      labels:
+        app: order-service
+    spec:
+      containers:
+        - name: order-service
+          image: your-registry/order-service:latest
+          ports:
+            - containerPort: 8081
+          env:
+            - name: PORT
+              value: "8081"
+            - name: LOG_PATH
+              value: /logs/order-service.log
+            - name: APP_CONFIG_PATH
+              value: /etc/inventory/config.yaml
+            - name: RABBITMQ_URL
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-external-deps
+                  key: amqp-url
+            - name: RABBITMQ_EXCHANGE
+              value: orders.direct
+            - name: ORDER_QUEUE_ROUTING_KEY
+              value: order.message
+          volumeMounts:
+            - name: service-logs
+              mountPath: /logs
+            - name: app-config
+              mountPath: /etc/inventory
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 15
+            periodSeconds: 20
+        - name: fluent-bit
+          image: fluent/fluent-bit:2.2
+          env:
+            - name: SERVICE_NAME
+              value: order-service
+          command: ["/fluent-bit/bin/fluent-bit", "-c", "/fluent-bit/etc/fluent-bit.conf"]
+          volumeMounts:
+            - name: service-logs
+              mountPath: /logs
+            - name: fluent-bit-config
+              mountPath: /fluent-bit/etc/
+      volumes:
+        - name: service-logs
+          emptyDir: {}
+        - name: app-config
+          configMap:
+            name: inventory-config
+        - name: fluent-bit-config
+          configMap:
+            name: fluent-bit-sidecar-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-service
+  namespace: inventory
+spec:
+  selector:
+    app: order-service
+  ports:
+    - name: http
+      port: 8081
+      targetPort: 8081

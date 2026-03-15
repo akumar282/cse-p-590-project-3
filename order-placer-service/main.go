@@ -179,8 +179,6 @@ func loadConfig() config {
 		resultRoutingKey: envOrDefault("ORDER_RESULT_ROUTING_KEY", "order.result"),
 		consumerCount:    consumerCount,
 		prefetchCount:    prefetchCount,
-		postgresURL:      envOrDefault("POSTGRES_URL", "postgres://postgres:postgres@inventory-postgres:5432/inventory"),
-		redisAddr:        envOrDefault("REDIS_ADDR", "inventory-redis:6379"),
 		shutdownTimeout:  defaultShutdownTimeout,
 	}
 }
