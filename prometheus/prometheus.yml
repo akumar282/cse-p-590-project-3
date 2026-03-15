@@ -17,6 +17,10 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["order-queue-service:8082"]
+  - job_name: "new-stock-service"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["new-stock-service:8083"]
   - job_name: "order-placer-service"
     static_configs:
       - targets: ["order-placer-service:8084"]

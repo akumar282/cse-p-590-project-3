@@ -249,6 +249,42 @@ services:
       - ./fluentbit/fluentbit-sidecar.conf:/fluent-bit/etc/fluent-bit.conf:ro
     command: /fluent-bit/bin/fluent-bit -c /fluent-bit/etc/fluent-bit.conf
 
+
+  new-stock-service:
+    build: ./new-stock-service
+    container_name: new-stock-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      PORT: 8083
+      LOG_PATH: /logs/new-stock-service.log
+      POSTGRES_DSN: postgresql://postgres:postgres@inventory-postgres:5432/inventory
+      REDIS_ADDR: inventory-redis:6379
+    restart: on-failure
+    ports:
+      - "8083:8083"
+    volumes:
+      - new_stock_service_logs:/logs
+
+  new-stock-service-fluentbit:
+    image: fluent/fluent-bit:2.2
+    container_name: new-stock-service-fluentbit
+    depends_on:
+      new-stock-service:
+        condition: service_started
+      loki:
+        condition: service_started
+    environment:
+      SERVICE_NAME: new-stock-service
+      LOG_PATH: /logs/*.log
+    volumes:
+      - new_stock_service_logs:/logs
+      - ./fluentbit/fluentbit-sidecar.conf:/fluent-bit/etc/fluent-bit.conf:ro
+    command: /fluent-bit/bin/fluent-bit -c /fluent-bit/etc/fluent-bit.conf
+
   fluentbit:
     image: fluent/fluent-bit:2.2
     container_name: fluentbit
@@ -260,6 +296,8 @@ services:
       order-queue-service:
         condition: service_started
       order-placer-service:
+        condition: service_started
+      new-stock-service:
         condition: service_started
       order-email-service:
         condition: service_started
@@ -324,6 +362,7 @@ volumes:
   order_queue_service_logs:
   order_placer_service_logs:
   order_email_service_logs:
+  new_stock_service_logs:
   loki_data:
   prometheus_data:
   grafana_data:
