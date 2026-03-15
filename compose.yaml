@@ -108,6 +108,25 @@ services:
     volumes:
       - service_logs:/logs
 
+  new-stock-service:
+    build: ./new-stock-service
+    container_name: new-stock-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      PORT: 8083
+      LOG_PATH: /logs/new-stock-service.log
+      POSTGRES_DSN: postgresql://postgres:postgres@inventory-postgres:5432/inventory
+      REDIS_ADDR: inventory-redis:6379
+    restart: on-failure
+    ports:
+      - "8083:8083"
+    volumes:
+      - service_logs:/logs
+
   fluentbit:
     image: fluent/fluent-bit:2.2
     container_name: order-service-logs
@@ -115,6 +134,7 @@ services:
       - example-service
       - order-service
       - order-queue-service
+      - new-stock-service
     volumes:
       - service_logs:/logs
       - ./fluentbit/fluentbit.conf:/fluent-bit/etc/fluentbit.conf
