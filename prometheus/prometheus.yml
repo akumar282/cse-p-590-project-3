@@ -13,7 +13,7 @@ scrape_configs:
       - targets: ["order-queue-service:8082"]
   - job_name: "order-placer-service"
     static_configs:
-      - targets: ["order-placer-service:8083"]
+      - targets: ["order-placer-service:8084"]
   - job_name: "postgres"
     static_configs:
       - targets: ["postgres-exporter:9187"]

@@ -121,7 +121,7 @@ services:
       order-queue-service:
         condition: service_started
     environment:
-      PORT: 8083
+      PORT: 8084
       LOG_PATH: /logs/order-placer-service.log
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       RABBITMQ_EXCHANGE: orders.direct
@@ -133,7 +133,7 @@ services:
       PREFETCH_COUNT: "1"
     restart: on-failure
     ports:
-      - "8083:8083"
+      - "8084:8084"
     volumes:
       - service_logs:/logs
 

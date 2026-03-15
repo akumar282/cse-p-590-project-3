@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	defaultPort            = "8083"
+	defaultPort            = "8084"
 	defaultLogPath         = "/logs/order-placer-service.log"
 	defaultConsumerCount   = 3
 	defaultPrefetchCount   = 1
@@ -169,19 +169,19 @@ func loadConfig() config {
 		prefetchCount = defaultPrefetchCount
 	}
 	return config{
-		port:            envOrDefault("PORT", defaultPort),
-		logPath:         envOrDefault("LOG_PATH", defaultLogPath),
-		rabbitURL:       envOrDefault("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
-		exchange:        envOrDefault("RABBITMQ_EXCHANGE", "orders.direct"),
+		port:             envOrDefault("PORT", defaultPort),
+		logPath:          envOrDefault("LOG_PATH", defaultLogPath),
+		rabbitURL:        envOrDefault("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
+		exchange:         envOrDefault("RABBITMQ_EXCHANGE", "orders.direct"),
 		orderQueue:       envOrDefault("ORDER_QUEUE_NAME", "order.queue"),
 		dlqRoutingKey:    envOrDefault("ORDER_DLQ_ROUTING_KEY", "order.failed"),
 		resultQueue:      envOrDefault("ORDER_RESULT_QUEUE_NAME", "order-result-notification.queue"),
 		resultRoutingKey: envOrDefault("ORDER_RESULT_ROUTING_KEY", "order.result"),
-		consumerCount:   consumerCount,
-		prefetchCount:   prefetchCount,
-		postgresURL:     envOrDefault("POSTGRES_URL", "postgres://postgres:postgres@inventory-postgres:5432/inventory"),
-		redisAddr:       envOrDefault("REDIS_ADDR", "inventory-redis:6379"),
-		shutdownTimeout: defaultShutdownTimeout,
+		consumerCount:    consumerCount,
+		prefetchCount:    prefetchCount,
+		postgresURL:      envOrDefault("POSTGRES_URL", "postgres://postgres:postgres@inventory-postgres:5432/inventory"),
+		redisAddr:        envOrDefault("REDIS_ADDR", "inventory-redis:6379"),
+		shutdownTimeout:  defaultShutdownTimeout,
 	}
 }
 
@@ -317,7 +317,7 @@ func (a *app) shortCircuitCachedEmptyInventoryItems(ctx context.Context, items [
 }
 
 func (a *app) tryPlaceOrder(ctx context.Context, orderID string, customerID int, items []orderItem) (bool, []string, error) {
-	// Build parameterized query: SELECT success, oos_skus FROM try_place_order($1, $2, ARRAY[ROW($3::text,$4::int),...]::order_item_input[])
+	// parameterized query: SELECT success, oos_skus FROM try_place_order($1, $2, ARRAY[ROW($3::text,$4::int),...]::order_item_input[])
 	args := []any{orderID, customerID}
 	rowParts := make([]string, 0, len(items))
 	for _, item := range items {
