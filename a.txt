@@ -1,0 +1,896 @@
+Resources:
+  InventoryVpc3939E640:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      InstanceTenancy: default
+      Tags:
+        - Key: Name
+          Value: Project3WebApiStack/InventoryVpc
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/Resource
+  InventoryVpcPublicSubnet1Subnet5015C19A:
+    Type: AWS::EC2::Subnet
+    Properties:
+      AvailabilityZone:
+        Fn::Select:
+          - 0
+          - Fn::GetAZs: ""
+      CidrBlock: 10.0.0.0/18
+      MapPublicIpOnLaunch: true
+      Tags:
+        - Key: aws-cdk:subnet-name
+          Value: Public
+        - Key: aws-cdk:subnet-type
+          Value: Public
+        - Key: kubernetes.io/role/elb
+          Value: "1"
+        - Key: Name
+          Value: Project3WebApiStack/InventoryVpc/PublicSubnet1
+      VpcId:
+        Ref: InventoryVpc3939E640
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PublicSubnet1/Subnet
+  InventoryVpcPublicSubnet1RouteTableC43E4B7D:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      Tags:
+        - Key: kubernetes.io/role/elb
+          Value: "1"
+        - Key: Name
+          Value: Project3WebApiStack/InventoryVpc/PublicSubnet1
+      VpcId:
+        Ref: InventoryVpc3939E640
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PublicSubnet1/RouteTable
+  InventoryVpcPublicSubnet1RouteTableAssociationE044A7AC:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId:
+        Ref: InventoryVpcPublicSubnet1RouteTableC43E4B7D
+      SubnetId:
+        Ref: InventoryVpcPublicSubnet1Subnet5015C19A
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PublicSubnet1/RouteTableAssociation
+  InventoryVpcPublicSubnet1DefaultRoute454B6221:
+    Type: AWS::EC2::Route
+    Properties:
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId:
+        Ref: InventoryVpcIGW02B58418
+      RouteTableId:
+        Ref: InventoryVpcPublicSubnet1RouteTableC43E4B7D
+    DependsOn:
+      - InventoryVpcVPCGW77DE6B49
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PublicSubnet1/DefaultRoute
+  InventoryVpcPublicSubnet1EIP08D264AD:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: kubernetes.io/role/elb
+          Value: "1"
+        - Key: Name
+          Value: Project3WebApiStack/InventoryVpc/PublicSubnet1
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PublicSubnet1/EIP
+  InventoryVpcPublicSubnet1NATGateway677E15E4:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId:
+        Fn::GetAtt:
+          - InventoryVpcPublicSubnet1EIP08D264AD
+          - AllocationId
+      SubnetId:
+        Ref: InventoryVpcPublicSubnet1Subnet5015C19A
+      Tags:
+        - Key: kubernetes.io/role/elb
+          Value: "1"
+        - Key: Name
+          Value: Project3WebApiStack/InventoryVpc/PublicSubnet1
+    DependsOn:
+      - InventoryVpcPublicSubnet1DefaultRoute454B6221
+      - InventoryVpcPublicSubnet1RouteTableAssociationE044A7AC
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PublicSubnet1/NATGateway
+  InventoryVpcPublicSubnet2SubnetB96E9CFB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      AvailabilityZone:
+        Fn::Select:
+          - 1
+          - Fn::GetAZs: ""
+      CidrBlock: 10.0.64.0/18
+      MapPublicIpOnLaunch: true
+      Tags:
+        - Key: aws-cdk:subnet-name
+          Value: Public
+        - Key: aws-cdk:subnet-type
+          Value: Public
+        - Key: kubernetes.io/role/elb
+          Value: "1"
+        - Key: Name
+          Value: Project3WebApiStack/InventoryVpc/PublicSubnet2
+      VpcId:
+        Ref: InventoryVpc3939E640
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PublicSubnet2/Subnet
+  InventoryVpcPublicSubnet2RouteTableE49264A4:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      Tags:
+        - Key: kubernetes.io/role/elb
+          Value: "1"
+        - Key: Name
+          Value: Project3WebApiStack/InventoryVpc/PublicSubnet2
+      VpcId:
+        Ref: InventoryVpc3939E640
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PublicSubnet2/RouteTable
+  InventoryVpcPublicSubnet2RouteTableAssociation0BAA8C99:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId:
+        Ref: InventoryVpcPublicSubnet2RouteTableE49264A4
+      SubnetId:
+        Ref: InventoryVpcPublicSubnet2SubnetB96E9CFB
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PublicSubnet2/RouteTableAssociation
+  InventoryVpcPublicSubnet2DefaultRoute2AE20EB7:
+    Type: AWS::EC2::Route
+    Properties:
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId:
+        Ref: InventoryVpcIGW02B58418
+      RouteTableId:
+        Ref: InventoryVpcPublicSubnet2RouteTableE49264A4
+    DependsOn:
+      - InventoryVpcVPCGW77DE6B49
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PublicSubnet2/DefaultRoute
+  InventoryVpcPrivateSubnet1SubnetD0D81FF2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      AvailabilityZone:
+        Fn::Select:
+          - 0
+          - Fn::GetAZs: ""
+      CidrBlock: 10.0.128.0/18
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: aws-cdk:subnet-name
+          Value: Private
+        - Key: aws-cdk:subnet-type
+          Value: Private
+        - Key: kubernetes.io/role/internal-elb
+          Value: "1"
+        - Key: Name
+          Value: Project3WebApiStack/InventoryVpc/PrivateSubnet1
+      VpcId:
+        Ref: InventoryVpc3939E640
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PrivateSubnet1/Subnet
+  InventoryVpcPrivateSubnet1RouteTable2B8829F3:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      Tags:
+        - Key: kubernetes.io/role/internal-elb
+          Value: "1"
+        - Key: Name
+          Value: Project3WebApiStack/InventoryVpc/PrivateSubnet1
+      VpcId:
+        Ref: InventoryVpc3939E640
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PrivateSubnet1/RouteTable
+  InventoryVpcPrivateSubnet1RouteTableAssociationF9E6E8B6:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId:
+        Ref: InventoryVpcPrivateSubnet1RouteTable2B8829F3
+      SubnetId:
+        Ref: InventoryVpcPrivateSubnet1SubnetD0D81FF2
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PrivateSubnet1/RouteTableAssociation
+  InventoryVpcPrivateSubnet1DefaultRouteD8BCC82A:
+    Type: AWS::EC2::Route
+    Properties:
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId:
+        Ref: InventoryVpcPublicSubnet1NATGateway677E15E4
+      RouteTableId:
+        Ref: InventoryVpcPrivateSubnet1RouteTable2B8829F3
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PrivateSubnet1/DefaultRoute
+  InventoryVpcPrivateSubnet2SubnetED38D1A4:
+    Type: AWS::EC2::Subnet
+    Properties:
+      AvailabilityZone:
+        Fn::Select:
+          - 1
+          - Fn::GetAZs: ""
+      CidrBlock: 10.0.192.0/18
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: aws-cdk:subnet-name
+          Value: Private
+        - Key: aws-cdk:subnet-type
+          Value: Private
+        - Key: kubernetes.io/role/internal-elb
+          Value: "1"
+        - Key: Name
+          Value: Project3WebApiStack/InventoryVpc/PrivateSubnet2
+      VpcId:
+        Ref: InventoryVpc3939E640
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PrivateSubnet2/Subnet
+  InventoryVpcPrivateSubnet2RouteTable20A9C691:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      Tags:
+        - Key: kubernetes.io/role/internal-elb
+          Value: "1"
+        - Key: Name
+          Value: Project3WebApiStack/InventoryVpc/PrivateSubnet2
+      VpcId:
+        Ref: InventoryVpc3939E640
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PrivateSubnet2/RouteTable
+  InventoryVpcPrivateSubnet2RouteTableAssociation45903304:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId:
+        Ref: InventoryVpcPrivateSubnet2RouteTable20A9C691
+      SubnetId:
+        Ref: InventoryVpcPrivateSubnet2SubnetED38D1A4
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PrivateSubnet2/RouteTableAssociation
+  InventoryVpcPrivateSubnet2DefaultRouteDB34B0F1:
+    Type: AWS::EC2::Route
+    Properties:
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId:
+        Ref: InventoryVpcPublicSubnet1NATGateway677E15E4
+      RouteTableId:
+        Ref: InventoryVpcPrivateSubnet2RouteTable20A9C691
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/PrivateSubnet2/DefaultRoute
+  InventoryVpcIGW02B58418:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Name
+          Value: Project3WebApiStack/InventoryVpc
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/IGW
+  InventoryVpcVPCGW77DE6B49:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      InternetGatewayId:
+        Ref: InventoryVpcIGW02B58418
+      VpcId:
+        Ref: InventoryVpc3939E640
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/VPCGW
+  InventoryVpcRestrictDefaultSecurityGroupCustomResource2CF4E302:
+    Type: Custom::VpcRestrictDefaultSG
+    Properties:
+      ServiceToken:
+        Fn::GetAtt:
+          - CustomVpcRestrictDefaultSGCustomResourceProviderHandlerDC833E5E
+          - Arn
+      DefaultSecurityGroupId:
+        Fn::GetAtt:
+          - InventoryVpc3939E640
+          - DefaultSecurityGroup
+      Account:
+        Ref: AWS::AccountId
+    UpdateReplacePolicy: Delete
+    DeletionPolicy: Delete
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryVpc/RestrictDefaultSecurityGroupCustomResource/Default
+  CustomVpcRestrictDefaultSGCustomResourceProviderRole26592FE0:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Action: sts:AssumeRole
+            Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+      ManagedPolicyArns:
+        - Fn::Sub: arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: Inline
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ec2:AuthorizeSecurityGroupIngress
+                  - ec2:AuthorizeSecurityGroupEgress
+                  - ec2:RevokeSecurityGroupIngress
+                  - ec2:RevokeSecurityGroupEgress
+                Resource:
+                  - Fn::Join:
+                      - ""
+                      - - "arn:"
+                        - Ref: AWS::Partition
+                        - ":ec2:"
+                        - Ref: AWS::Region
+                        - ":"
+                        - Ref: AWS::AccountId
+                        - :security-group/
+                        - Fn::GetAtt:
+                            - InventoryVpc3939E640
+                            - DefaultSecurityGroup
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/Custom::VpcRestrictDefaultSGCustomResourceProvider/Role
+  CustomVpcRestrictDefaultSGCustomResourceProviderHandlerDC833E5E:
+    Type: AWS::Lambda::Function
+    Properties:
+      Code:
+        S3Bucket:
+          Fn::Sub: cdk-hnb659fds-assets-${AWS::AccountId}-${AWS::Region}
+        S3Key: 7fa1e366ee8a9ded01fc355f704cff92bfd179574e6f9cfee800a3541df1b200.zip
+      Timeout: 900
+      MemorySize: 128
+      Handler: __entrypoint__.handler
+      Role:
+        Fn::GetAtt:
+          - CustomVpcRestrictDefaultSGCustomResourceProviderRole26592FE0
+          - Arn
+      Runtime: nodejs22.x
+      Description: Lambda function for removing all inbound/outbound rules from the VPC default security group
+    DependsOn:
+      - CustomVpcRestrictDefaultSGCustomResourceProviderRole26592FE0
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/Custom::VpcRestrictDefaultSGCustomResourceProvider/Handler
+      aws:asset:path: asset.7fa1e366ee8a9ded01fc355f704cff92bfd179574e6f9cfee800a3541df1b200
+      aws:asset:property: Code
+  AppSg898BCA4E:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: EKS app traffic
+      SecurityGroupEgress:
+        - CidrIp: 0.0.0.0/0
+          Description: Allow all outbound traffic by default
+          IpProtocol: "-1"
+      VpcId:
+        Ref: InventoryVpc3939E640
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/AppSg/Resource
+  DataSgD8CD9384:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Managed data services
+      SecurityGroupEgress:
+        - CidrIp: 0.0.0.0/0
+          Description: Allow all outbound traffic by default
+          IpProtocol: "-1"
+      VpcId:
+        Ref: InventoryVpc3939E640
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/DataSg/Resource
+  DataSgfromProject3WebApiStackAppSgBA4D9FB25432BF57BC61:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      Description: App to Aurora PostgreSQL
+      FromPort: 5432
+      GroupId:
+        Fn::GetAtt:
+          - DataSgD8CD9384
+          - GroupId
+      IpProtocol: tcp
+      SourceSecurityGroupId:
+        Fn::GetAtt:
+          - AppSg898BCA4E
+          - GroupId
+      ToPort: 5432
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/DataSg/from Project3WebApiStackAppSgBA4D9FB2:5432
+  DataSgfromProject3WebApiStackAppSgBA4D9FB26379C1D653F0:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      Description: App to Valkey
+      FromPort: 6379
+      GroupId:
+        Fn::GetAtt:
+          - DataSgD8CD9384
+          - GroupId
+      IpProtocol: tcp
+      SourceSecurityGroupId:
+        Fn::GetAtt:
+          - AppSg898BCA4E
+          - GroupId
+      ToPort: 6379
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/DataSg/from Project3WebApiStackAppSgBA4D9FB2:6379
+  DataSgfromProject3WebApiStackAppSgBA4D9FB2567179ED7A32:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      Description: App to AmazonMQ TLS
+      FromPort: 5671
+      GroupId:
+        Fn::GetAtt:
+          - DataSgD8CD9384
+          - GroupId
+      IpProtocol: tcp
+      SourceSecurityGroupId:
+        Fn::GetAtt:
+          - AppSg898BCA4E
+          - GroupId
+      ToPort: 5671
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/DataSg/from Project3WebApiStackAppSgBA4D9FB2:5671
+  InventoryEksClusterRole1A5E7ECF:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement:
+          - Action: sts:AssumeRole
+            Effect: Allow
+            Principal:
+              Service: eks.amazonaws.com
+        Version: "2012-10-17"
+      ManagedPolicyArns:
+        - Fn::Join:
+            - ""
+            - - "arn:"
+              - Ref: AWS::Partition
+              - :iam::aws:policy/AmazonEKSClusterPolicy
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryEksCluster/Role/Resource
+  InventoryEksClusterControlPlaneSecurityGroup1C1DF1E8:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: EKS Control Plane Security Group
+      SecurityGroupEgress:
+        - CidrIp: 0.0.0.0/0
+          Description: Allow all outbound traffic by default
+          IpProtocol: "-1"
+      VpcId:
+        Ref: InventoryVpc3939E640
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryEksCluster/ControlPlaneSecurityGroup/Resource
+  InventoryEksClusterE88CC6E0:
+    Type: AWS::EKS::Cluster
+    Properties:
+      AccessConfig:
+        AuthenticationMode: API
+        BootstrapClusterCreatorAdminPermissions: true
+      ComputeConfig:
+        Enabled: false
+      KubernetesNetworkConfig:
+        ElasticLoadBalancing:
+          Enabled: false
+        IpFamily: ipv4
+      Name: inventory-eks
+      ResourcesVpcConfig:
+        EndpointPrivateAccess: true
+        EndpointPublicAccess: true
+        SecurityGroupIds:
+          - Fn::GetAtt:
+              - InventoryEksClusterControlPlaneSecurityGroup1C1DF1E8
+              - GroupId
+        SubnetIds:
+          - Ref: InventoryVpcPublicSubnet1Subnet5015C19A
+          - Ref: InventoryVpcPublicSubnet2SubnetB96E9CFB
+          - Ref: InventoryVpcPrivateSubnet1SubnetD0D81FF2
+          - Ref: InventoryVpcPrivateSubnet2SubnetED38D1A4
+      RoleArn:
+        Fn::GetAtt:
+          - InventoryEksClusterRole1A5E7ECF
+          - Arn
+      StorageConfig:
+        BlockStorage:
+          Enabled: false
+      Version: "1.31"
+    DependsOn:
+      - InventoryVpcIGW02B58418
+      - InventoryVpcPrivateSubnet1DefaultRouteD8BCC82A
+      - InventoryVpcPrivateSubnet1RouteTable2B8829F3
+      - InventoryVpcPrivateSubnet1RouteTableAssociationF9E6E8B6
+      - InventoryVpcPrivateSubnet1SubnetD0D81FF2
+      - InventoryVpcPrivateSubnet2DefaultRouteDB34B0F1
+      - InventoryVpcPrivateSubnet2RouteTable20A9C691
+      - InventoryVpcPrivateSubnet2RouteTableAssociation45903304
+      - InventoryVpcPrivateSubnet2SubnetED38D1A4
+      - InventoryVpcPublicSubnet1DefaultRoute454B6221
+      - InventoryVpcPublicSubnet1EIP08D264AD
+      - InventoryVpcPublicSubnet1NATGateway677E15E4
+      - InventoryVpcPublicSubnet1RouteTableC43E4B7D
+      - InventoryVpcPublicSubnet1RouteTableAssociationE044A7AC
+      - InventoryVpcPublicSubnet1Subnet5015C19A
+      - InventoryVpcPublicSubnet2DefaultRoute2AE20EB7
+      - InventoryVpcPublicSubnet2RouteTableE49264A4
+      - InventoryVpcPublicSubnet2RouteTableAssociation0BAA8C99
+      - InventoryVpcPublicSubnet2SubnetB96E9CFB
+      - InventoryVpc3939E640
+      - InventoryVpcRestrictDefaultSecurityGroupCustomResource2CF4E302
+      - InventoryVpcVPCGW77DE6B49
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryEksCluster/Resource
+  InventoryEksClusterKubectlReadyBarrierCD43FFE8:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Type: String
+      Value: aws:cdk:eks:kubectl-ready
+    DependsOn:
+      - InventoryEksClusterE88CC6E0
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryEksCluster/KubectlReadyBarrier
+  InventoryEksClusterNodegroupDefaultCapacityNodeGroupRoleF4C0AA8D:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement:
+          - Action: sts:AssumeRole
+            Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+        Version: "2012-10-17"
+      ManagedPolicyArns:
+        - Fn::Join:
+            - ""
+            - - "arn:"
+              - Ref: AWS::Partition
+              - :iam::aws:policy/AmazonEKSWorkerNodePolicy
+        - Fn::Join:
+            - ""
+            - - "arn:"
+              - Ref: AWS::Partition
+              - :iam::aws:policy/AmazonEKS_CNI_Policy
+        - Fn::Join:
+            - ""
+            - - "arn:"
+              - Ref: AWS::Partition
+              - :iam::aws:policy/AmazonEC2ContainerRegistryReadOnly
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryEksCluster/NodegroupDefaultCapacity/NodeGroupRole/Resource
+  InventoryEksClusterNodegroupDefaultCapacityED71F150:
+    Type: AWS::EKS::Nodegroup
+    Properties:
+      AmiType: AL2_x86_64
+      ClusterName:
+        Ref: InventoryEksClusterE88CC6E0
+      ForceUpdateEnabled: true
+      InstanceTypes:
+        - m5.large
+      NodeRole:
+        Fn::GetAtt:
+          - InventoryEksClusterNodegroupDefaultCapacityNodeGroupRoleF4C0AA8D
+          - Arn
+      ScalingConfig:
+        DesiredSize: 2
+        MaxSize: 2
+        MinSize: 2
+      Subnets:
+        - Ref: InventoryVpcPrivateSubnet1SubnetD0D81FF2
+        - Ref: InventoryVpcPrivateSubnet2SubnetED38D1A4
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryEksCluster/NodegroupDefaultCapacity/Resource
+  InventoryRdsSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subnets for inventory aurora cluster
+      SubnetIds:
+        - Ref: InventoryVpcPrivateSubnet1SubnetD0D81FF2
+        - Ref: InventoryVpcPrivateSubnet2SubnetED38D1A4
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryRdsSubnetGroup
+  InventoryAuroraCluster:
+    Type: AWS::RDS::DBCluster
+    Properties:
+      DBSubnetGroupName:
+        Fn::GetAtt:
+          - InventoryRdsSubnetGroup
+          - DBSubnetGroupName
+      DatabaseName: inventory
+      Engine: aurora-postgresql
+      EngineVersion: "16.2"
+      MasterUserPassword:
+        Ref: DbPassword
+      MasterUsername:
+        Ref: DbUsername
+      VpcSecurityGroupIds:
+        - Fn::GetAtt:
+            - DataSgD8CD9384
+            - GroupId
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryAuroraCluster
+  InventoryAuroraInstance:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBClusterIdentifier:
+        Fn::GetAtt:
+          - InventoryAuroraCluster
+          - DBClusterIdentifier
+      DBInstanceClass: db.t4g.medium
+      Engine: aurora-postgresql
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryAuroraInstance
+  InventoryValkey:
+    Type: AWS::ElastiCache::ServerlessCache
+    Properties:
+      Engine: valkey
+      SecurityGroupIds:
+        - Fn::GetAtt:
+            - DataSgD8CD9384
+            - GroupId
+      ServerlessCacheName: inventory-valkey
+      SubnetIds:
+        - Ref: InventoryVpcPrivateSubnet1SubnetD0D81FF2
+        - Ref: InventoryVpcPrivateSubnet2SubnetED38D1A4
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryValkey
+  InventoryAmazonMq:
+    Type: AWS::AmazonMQ::Broker
+    Properties:
+      AutoMinorVersionUpgrade: true
+      BrokerName: inventory-rabbit
+      DeploymentMode: SINGLE_INSTANCE
+      EngineType: RABBITMQ
+      EngineVersion: "3.13"
+      HostInstanceType: mq.t3.micro
+      PubliclyAccessible: false
+      SecurityGroups:
+        - Fn::GetAtt:
+            - DataSgD8CD9384
+            - GroupId
+      SubnetIds:
+        - Ref: InventoryVpcPrivateSubnet1SubnetD0D81FF2
+        - Ref: InventoryVpcPrivateSubnet2SubnetED38D1A4
+      Users:
+        - Password:
+            Ref: MqPassword
+          Username:
+            Ref: MqUsername
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/InventoryAmazonMq
+  OrderIntakeApi34F0E9AC:
+    Type: AWS::ApiGateway::RestApi
+    Properties:
+      Description: Order intake API (POST /orders).
+      Name: InventoryOrderIntakeApi
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/OrderIntakeApi/Resource
+  OrderIntakeApiDeployment0FF57C778802b4150ecc85e219a1b20ac64339a3:
+    Type: AWS::ApiGateway::Deployment
+    Properties:
+      Description: Order intake API (POST /orders).
+      RestApiId:
+        Ref: OrderIntakeApi34F0E9AC
+    DependsOn:
+      - OrderIntakeApiordersPOSTEE8AAECE
+      - OrderIntakeApiorders44FC470E
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/OrderIntakeApi/Deployment/Resource
+      aws:cdk:do-not-refactor: true
+  OrderIntakeApiDeploymentStageprodF3062439:
+    Type: AWS::ApiGateway::Stage
+    Properties:
+      DeploymentId:
+        Ref: OrderIntakeApiDeployment0FF57C778802b4150ecc85e219a1b20ac64339a3
+      RestApiId:
+        Ref: OrderIntakeApi34F0E9AC
+      StageName: prod
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/OrderIntakeApi/DeploymentStage.prod/Resource
+  OrderIntakeApiorders44FC470E:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      ParentId:
+        Fn::GetAtt:
+          - OrderIntakeApi34F0E9AC
+          - RootResourceId
+      PathPart: orders
+      RestApiId:
+        Ref: OrderIntakeApi34F0E9AC
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/OrderIntakeApi/Default/orders/Resource
+  OrderIntakeApiordersPOSTEE8AAECE:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      AuthorizationType: NONE
+      HttpMethod: POST
+      Integration:
+        IntegrationHttpMethod: POST
+        Type: HTTP_PROXY
+        Uri:
+          Ref: OrderIntakeBackendUrl
+      ResourceId:
+        Ref: OrderIntakeApiorders44FC470E
+      RestApiId:
+        Ref: OrderIntakeApi34F0E9AC
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/OrderIntakeApi/Default/orders/POST/Resource
+  CDKMetadata:
+    Type: AWS::CDK::Metadata
+    Properties:
+      Analytics: v2:deflate64:H4sIAAAAAAAA/81WTW/bOBD9LeWxYNTWW+Tgm+IuCgNtYthBDzWMYkxO5NlQJEEO7XUF//eCkiy7TYpdbLuAT6SG8/Hm8ZHUqBi9/aN4/QJ28UrpxytD66JZMKhHCbv4pUE1KppPXi0bUcPf5dcoxuKlkMICvwfGHew7y2ElJw/202wiZ2ltSC3S2iIvGwFbIANrMsT7z85iH7/1aqr7uSIdboxTj/13Db5LMvV39gMkqzZizCGhFOS315Mf3CFGquzUb69LrQPGeGcnAYHJ2Q6avBAULRCtbwfqxHgpXorVxQC8DBSdlDoB5dncJcZ7WBs82U+2MkanqE0wOOfJn9NZHk5ky1mgLTD+dmU+gIkXwPmvwbgcJBcCo1Ph1DIGi4OGujuu/yqZQW1qtCwXqFIg3r8PLvmsLWPcrjTmLvHaJauPR0JjVIH8UKht69T5f4vSemqr3MU8GezulLyheWg5WP1ur2P1p8j6s3vOxhNDX+Ag8TF+2Y6KZmJSZAzLRqyd48gBfG9qN8WFUtdkZxhqipGcjUdeVOd1CzUOeB4gGZ6AB0W8f956v/coxq+lQKu9I8ulUhiPL9sWQ/wp0bdOY5WbOFXoKBJkI4NVmJMfU9VkF/QVe2YOKzmEL5sj+N71X4RLgrpo5s5gFliMqUZ9sxfjRvhAVpEHUyrlkuWTylONOaBUZ9IWNVioUM+cIUW5Wvu4n2z7Mtih6K+U6kn7eJ77H6v9n/6r7okw2IqvaCYPtlda+1Ycd+cgwVPVHfKimWPk0tOyeeYchm5tUGBfobPKd+iN2+cL4tlg8DSkYSB7co/nmrt3H1xFCky+/pbN0PZTe1v8lEUuGCpsSx9N54c0L8o5RpeCwhuI2P6MDJZlIzwEHLbYA29mEPj7PltX+RF54/SyyXy0lj5mw+y7tUHmjFWAMxJcy8j5T2QXcDgMSOQkRXb1AKyFeV7++/VZcFvSGHJLsowRObdKtsoxMwhQY7/hd4l94oOs3JtidF28eaUh7Mi+glBfv33xVyS6Csky1VjMu/Ebo8iOfS8LAAA=
+    Metadata:
+      aws:cdk:path: Project3WebApiStack/CDKMetadata/Default
+    Condition: CDKMetadataAvailable
+Parameters:
+  DbUsername:
+    Type: String
+    Default: inventory_app
+  DbPassword:
+    Type: String
+    NoEcho: true
+  MqUsername:
+    Type: String
+    Default: inventory
+  MqPassword:
+    Type: String
+    NoEcho: true
+  OrderIntakeBackendUrl:
+    Type: String
+    Default: http://replace-with-order-service/orders
+    Description: Order intake backend URL, e.g. http://<ingress-host>/orders
+  BootstrapVersion:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /cdk-bootstrap/hnb659fds/version
+    Description: Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]
+Outputs:
+  OrderIntakeApiEndpoint45CFEE18:
+    Value:
+      Fn::Join:
+        - ""
+        - - https://
+          - Ref: OrderIntakeApi34F0E9AC
+          - .execute-api.
+          - Ref: AWS::Region
+          - "."
+          - Ref: AWS::URLSuffix
+          - /
+          - Ref: OrderIntakeApiDeploymentStageprodF3062439
+          - /
+  EksClusterName:
+    Value:
+      Ref: InventoryEksClusterE88CC6E0
+  AuroraEndpoint:
+    Value:
+      Fn::GetAtt:
+        - InventoryAuroraCluster
+        - Endpoint.Address
+  ValkeyEndpoint:
+    Value:
+      Fn::GetAtt:
+        - InventoryValkey
+        - Endpoint.Address
+  AmazonMqEndpoint:
+    Value:
+      Fn::GetAtt:
+        - InventoryAmazonMq
+        - AmqpEndpoints.0
+  OrderIntakeApiBaseUrl:
+    Value:
+      Fn::Join:
+        - ""
+        - - https://
+          - Ref: OrderIntakeApi34F0E9AC
+          - .execute-api.
+          - Ref: AWS::Region
+          - "."
+          - Ref: AWS::URLSuffix
+          - /
+          - Ref: OrderIntakeApiDeploymentStageprodF3062439
+          - /
+  OrderIntakeApiOrdersPath:
+    Value:
+      Fn::Join:
+        - ""
+        - - https://
+          - Ref: OrderIntakeApi34F0E9AC
+          - .execute-api.
+          - Ref: AWS::Region
+          - "."
+          - Ref: AWS::URLSuffix
+          - /
+          - Ref: OrderIntakeApiDeploymentStageprodF3062439
+          - /orders
+Conditions:
+  CDKMetadataAvailable:
+    Fn::Or:
+      - Fn::Or:
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - af-south-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - ap-east-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - ap-northeast-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - ap-northeast-2
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - ap-northeast-3
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - ap-south-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - ap-south-2
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - ap-southeast-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - ap-southeast-2
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - ap-southeast-3
+      - Fn::Or:
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - ap-southeast-4
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - ca-central-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - ca-west-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - cn-north-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - cn-northwest-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - eu-central-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - eu-central-2
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - eu-north-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - eu-south-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - eu-south-2
+      - Fn::Or:
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - eu-west-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - eu-west-2
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - eu-west-3
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - il-central-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - me-central-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - me-south-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - sa-east-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - us-east-1
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - us-east-2
+          - Fn::Equals:
+              - Ref: AWS::Region
+              - us-west-1
+      - Fn::Equals:
+          - Ref: AWS::Region
+          - us-west-2
+

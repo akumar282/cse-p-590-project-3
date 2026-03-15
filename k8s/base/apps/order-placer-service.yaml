@@ -1,0 +1,124 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-placer-service
+  namespace: inventory
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: order-placer-service
+  template:
+    metadata:
+      labels:
+        app: order-placer-service
+    spec:
+      containers:
+        - name: order-placer-service
+          image: your-registry/order-placer-service:latest
+          ports:
+            - containerPort: 8084
+          env:
+            - name: PORT
+              value: "8084"
+            - name: LOG_PATH
+              value: /logs/order-placer-service.log
+            - name: RABBITMQ_URL
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-external-deps
+                  key: amqp-url
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-external-deps
+                  key: db-host
+            - name: DB_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-external-deps
+                  key: db-port
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-external-deps
+                  key: db-user
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-external-deps
+                  key: db-password
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-external-deps
+                  key: db-name
+            - name: REDIS_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-external-deps
+                  key: redis-host
+            - name: REDIS_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: inventory-external-deps
+                  key: redis-port
+            - name: RABBITMQ_EXCHANGE
+              value: orders.direct
+            - name: ORDER_QUEUE_NAME
+              value: order.queue
+            - name: ORDER_DLQ_ROUTING_KEY
+              value: order.failed
+            - name: ORDER_RESULT_QUEUE_NAME
+              value: order-result-notification.queue
+            - name: ORDER_RESULT_ROUTING_KEY
+              value: order.result
+            - name: CONSUMER_COUNT
+              value: "3"
+            - name: PREFETCH_COUNT
+              value: "1"
+          volumeMounts:
+            - name: service-logs
+              mountPath: /logs
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8084
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8084
+            initialDelaySeconds: 15
+            periodSeconds: 20
+        - name: fluent-bit
+          image: fluent/fluent-bit:2.2
+          env:
+            - name: SERVICE_NAME
+              value: order-placer-service
+          command: ["/fluent-bit/bin/fluent-bit", "-c", "/fluent-bit/etc/fluent-bit.conf"]
+          volumeMounts:
+            - name: service-logs
+              mountPath: /logs
+            - name: fluent-bit-config
+              mountPath: /fluent-bit/etc/
+      volumes:
+        - name: service-logs
+          emptyDir: {}
+        - name: fluent-bit-config
+          configMap:
+            name: fluent-bit-sidecar-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-placer-service
+  namespace: inventory
+spec:
+  selector:
+    app: order-placer-service
+  ports:
+    - name: http
+      port: 8084
+      targetPort: 8084

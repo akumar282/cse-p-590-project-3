@@ -2,18 +2,27 @@ global:
   scrape_interval: 5s
 
 scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["prometheus:9090"]
   - job_name: "example-service"
+    metrics_path: /metrics
     static_configs:
       - targets: ["example-service:8080"]
   - job_name: "order-service"
+    metrics_path: /metrics
     static_configs:
       - targets: ["order-service:8081"]
   - job_name: "order-queue-service"
+    metrics_path: /metrics
     static_configs:
       - targets: ["order-queue-service:8082"]
   - job_name: "order-placer-service"
     static_configs:
       - targets: ["order-placer-service:8084"]
+  - job_name: "order-email-service"
+    static_configs:
+      - targets: ["order-email-service:8085"]
   - job_name: "postgres"
     static_configs:
       - targets: ["postgres-exporter:9187"]
