@@ -108,6 +108,35 @@ services:
     volumes:
       - service_logs:/logs
 
+  order-placer-service:
+    build: ./order-placer-service
+    container_name: order-placer-service
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      order-queue-service:
+        condition: service_started
+    environment:
+      PORT: 8083
+      LOG_PATH: /logs/order-placer-service.log
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      RABBITMQ_EXCHANGE: orders.direct
+      ORDER_QUEUE_NAME: order.queue
+      ORDER_DLQ_ROUTING_KEY: order.failed
+      POSTGRES_URL: postgres://postgres:postgres@inventory-postgres:5432/inventory
+      REDIS_ADDR: inventory-redis:6379
+      CONSUMER_COUNT: "3"
+      PREFETCH_COUNT: "1"
+    restart: on-failure
+    ports:
+      - "8083:8083"
+    volumes:
+      - service_logs:/logs
+
   fluentbit:
     image: fluent/fluent-bit:2.2
     container_name: order-service-logs
